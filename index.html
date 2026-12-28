@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#f9f3e7">
+  <title>Pastell-Block 10×10</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #f9f3e7;
+      --panel: rgba(255,255,255,.82);
+      --ink: #3f3f3f;
+      --muted: #d9d0c5;
+      --score: #c7e0d6;
+      --button: #ddcec1;
+      --button-shadow: #b8aa9c;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      overscroll-behavior: none;
+    }
+
+    body {
+      min-height: 100svh;
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding:
+        max(12px, env(safe-area-inset-top))
+        max(12px, env(safe-area-inset-right))
+        max(12px, env(safe-area-inset-bottom))
+        max(12px, env(safe-area-inset-left));
+      background: var(--page);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+      touch-action: manipulation;
+    }
+
+    .game-container {
+      width: min(100%, 500px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+    }
+
+    .score-panel {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 9px 14px;
+      border-radius: 999px;
+      background: var(--panel);
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+      box-shadow: 0 6px 12px rgba(0,0,0,.035);
+      font-weight: 600;
+      letter-spacing: .3px;
+    }
+
+    .score-label {
+      padding: 7px 15px;
+      border-radius: 999px;
+      background: var(--muted);
+      color: #4a3f35;
+      font-size: .88rem;
+      text-transform: uppercase;
+    }
+
+    .score-value {
+      min-width: 90px;
+      padding: 6px 20px;
+      border-radius: 999px;
+      background: var(--score);
+      color: #2d4a3e;
+      text-align: center;
+      font-size: 1.35rem;
+      font-weight: 750;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .board-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1;
+      overflow: hidden;
+      border-radius: 28px;
+      background: #fefcf8;
+      box-shadow: 0 20px 30px -8px rgba(0,0,0,.15), 0 0 0 1px #fff9 inset;
+      touch-action: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .game-over {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 9px;
+      padding: 24px;
+      text-align: center;
+      background: rgba(249,243,231,.84);
+      -webkit-backdrop-filter: blur(5px);
+      backdrop-filter: blur(5px);
+    }
+
+    .game-over.visible { display: flex; }
+
+    .game-over h2 {
+      font-size: 1.8rem;
+      color: #3b322a;
+    }
+
+    .game-over p {
+      font-size: 1rem;
+      color: #655b52;
+    }
+
+    .reset-btn {
+      border: 0;
+      border-radius: 999px;
+      padding: 13px 32px;
+      background: var(--button);
+      color: #3b322a;
+      font: 600 1.05rem -apple-system, BlinkMacSystemFont, sans-serif;
+      letter-spacing: .2px;
+      box-shadow: 0 5px 0 var(--button-shadow), 0 8px 16px rgba(0,0,0,.08);
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform .08s ease, box-shadow .08s ease;
+    }
+
+    .reset-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 var(--button-shadow), 0 5px 12px rgba(0,0,0,.07);
+    }
+
+    @media (max-height: 620px) and (orientation: landscape) {
+      .game-container { width: min(70vh, 500px); gap: 9px; }
+      .score-panel { padding: 5px 10px; }
+      .reset-btn { padding: 9px 24px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .reset-btn { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="game-container">
+    <div class="score-panel" aria-live="polite">
+      <span class="score-label">Punkte</span>
+      <span class="score-value" id="scoreDisplay">0</span>
+    </div>
+
+    <div class="board-wrap">
+      <canvas id="gameCanvas" width="500" height="500" aria-label="10 mal 10 Spielfeld"></canvas>
+      <div class="game-over" id="gameOver" role="status" aria-live="polite">
+        <h2>Game Over</h2>
+        <p>Kein freier Platz mehr.</p>
+        <p id="finalScore">Punkte: 0</p>
+      </div>
+    </div>
+
+    <button class="reset-btn" id="resetButton" type="button">Neues Spiel</button>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // Spielfeld-Konfiguration
+      const GRID_SIZE = 10;
+      const CANVAS_SIZE = 500;
+      const CELL_SIZE = 46;
+      const GAP = 4;
+      const STEP = CELL_SIZE + GAP;
+      const CELL_OFFSET = GAP / 2;
+      const TOTAL_CELLS = GRID_SIZE * GRID_SIZE;
+
+      const COLORS = [
+        "#FADADD", "#D4E6F1", "#D5F0D5", "#FDEBD0", "#E8DAEF",
+        "#F9E79F", "#FAD7A0", "#A9DFBF", "#F5B7B1", "#AED6F1"
+      ];
+
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d", { alpha: true });
+      const scoreDisplay = document.getElementById("scoreDisplay");
+      const resetButton = document.getElementById("resetButton");
+      const gameOverPanel = document.getElementById("gameOver");
+      const finalScore = document.getElementById("finalScore");
+
+      if (!ctx) {
+        document.querySelector(".board-wrap").textContent =
+          "Dein Browser unterstützt Canvas leider nicht.";
+        return;
+      }
+
+      let board = [];
+      let score = 0;
+      let currentBlock = null;
+      let clearingRows = [];
+      let clearPhase = 0;       // 0 = keine Animation, 1 = schrumpfen, 2 = ausblenden
+      let clearProgress = 0;
+      let gameActive = false;
+      let animationFrameId = 0;
+      let lastTimestamp = 0;
+
+      const CLEAR_PHASE_DURATION = 260;
+      const GRAVITY = 0.0025;    // Pixel pro Millisekunde²
+
+      const indexOf = (row, col) => row * GRID_SIZE + col;
+      const isValidCell = (row, col) =>
+        row >= 0 && row < GRID_SIZE && col >= 0 && col < GRID_SIZE;
+
+      function randomColor() {
+        return COLORS[Math.floor(Math.random() * COLORS.length)];
+      }
+
+      function isCellEmpty(row, col) {
+        return isValidCell(row, col) && board[indexOf(row, col)] === null;
+      }
+
+      function getLandingRow(col) {
+        let targetRow = -1;
+
+        for (let row = GRID_SIZE - 1; row >= 0; row--) {
+          if (isCellEmpty(row, col)) {
+            targetRow = row;
+          } else {
+            break;
+          }
+        }
+
+        return targetRow;
+      }
+
+      function updateScore() {
+        scoreDisplay.textContent = String(score);
+      }
+
+      function spawnBlock(now) {
+        const availableColumns = [];
+
+        for (let col = 0; col < GRID_SIZE; col++) {
+          if (isCellEmpty(0, col)) availableColumns.push(col);
+        }
+
+        if (availableColumns.length === 0) {
+          endGame();
+          return false;
+        }
+
+        const col = availableColumns[
+          Math.floor(Math.random() * availableColumns.length)
+        ];
+        const targetRow = getLandingRow(col);
+
+        if (targetRow < 0) {
+          endGame();
+          return false;
+        }
+
+        const startY = -CELL_SIZE * 1.5;
+
+        currentBlock = {
+          col,
+          targetRow,
+          color: randomColor(),
+          startY,
+          targetY: targetRow * STEP + CELL_OFFSET,
+          currentY: startY,
+          startTime: now
+        };
+
+        return true;
+      }
+
+      function placeCurrentBlock(now) {
+        if (!currentBlock || !gameActive) return;
+
+        const { col, targetRow, color } = currentBlock;
+
+        if (isCellEmpty(targetRow, col)) {
+          board[indexOf(targetRow, col)] = { color };
+        }
+
+        currentBlock = null;
+        checkForFullRows(now);
+      }
+
+      function checkForFullRows(now) {
+        const fullRows = [];
+
+        for (let row = 0; row < GRID_SIZE; row++) {
+          let full = true;
+
+          for (let col = 0; col < GRID_SIZE; col++) {
+            if (board[indexOf(row, col)] === null) {
+              full = false;
+              break;
+            }
+          }
+
+          if (full) fullRows.push(row);
+        }
+
+        if (fullRows.length > 0) {
+          score += fullRows.length * 10;
+          updateScore();
+
+          clearingRows = fullRows;
+          clearPhase = 1;
+          clearProgress = 0;
+          currentBlock = null;
+        } else if (gameActive) {
+          spawnBlock(now);
+        }
+      }
+
+      function removeClearedRows(now) {
+        for (const row of clearingRows) {
+          for (let col = 0; col < GRID_SIZE; col++) {
+            board[indexOf(row, col)] = null;
+          }
+        }
+
+        clearingRows = [];
+        clearPhase = 0;
+        clearProgress = 0;
+
+        if (gameActive) {
+          // Es wird bewusst nichts nach unten verschoben – wie im Original.
+          checkForFullRows(now);
+        }
+      }
+
+      function endGame() {
+        gameActive = false;
+        currentBlock = null;
+        gameOverPanel.classList.add("visible");
+        finalScore.textContent = `Punkte: ${score}`;
+      }
+
+      function update(delta, now) {
+        if (currentBlock && !clearPhase && gameActive) {
+          const elapsed = Math.max(0, now - currentBlock.startTime);
+          const distance = 0.5 * GRAVITY * elapsed * elapsed;
+          const y = currentBlock.startY + distance;
+
+          if (y >= currentBlock.targetY) {
+            currentBlock.currentY = currentBlock.targetY;
+            placeCurrentBlock(now);
+          } else {
+            currentBlock.currentY = y;
+          }
+        }
+
+        if (clearPhase) {
+          clearProgress += delta / CLEAR_PHASE_DURATION;
+
+          if (clearProgress >= 1) {
+            if (clearPhase === 1) {
+              clearPhase = 2;
+              clearProgress = 0;
+            } else {
+              removeClearedRows(now);
+            }
+          }
+        }
+      }
+
+      function roundedRect(context, x, y, width, height, radius) {
+        const r = Math.min(radius, width / 2, height / 2);
+        context.beginPath();
+        context.moveTo(x + r, y);
+        context.lineTo(x + width - r, y);
+        context.quadraticCurveTo(x + width, y, x + width, y + r);
+        context.lineTo(x + width, y + height - r);
+        context.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+        context.lineTo(x + r, y + height);
+        context.quadraticCurveTo(x, y + height, x, y + height - r);
+        context.lineTo(x, y + r);
+        context.quadraticCurveTo(x, y, x + r, y);
+        context.closePath();
+      }
+
+      function drawCell(x, y, color, scale = 1, alpha = 1, shadow = true) {
+        const size = CELL_SIZE * scale;
+        const offset = (CELL_SIZE - size) / 2;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        if (shadow) {
+          ctx.shadowColor = "rgba(0,0,0,.08)";
+          ctx.shadowBlur = 8;
+          ctx.shadowOffsetY = 2;
+        }
+
+        ctx.fillStyle = color;
+        roundedRect(ctx, x + offset, y + offset, size, size, 10);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawBoard() {
+        ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+
+        for (let row = 0; row < GRID_SIZE; row++) {
+          for (let col = 0; col < GRID_SIZE; col++) {
+            const x = col * STEP + CELL_OFFSET;
+            const y = row * STEP + CELL_OFFSET;
+            const cell = board[indexOf(row, col)];
+
+            if (!cell) {
+              ctx.save();
+              ctx.fillStyle = "#f5f0ea";
+              ctx.shadowColor = "rgba(0,0,0,.025)";
+              ctx.shadowBlur = 4;
+              ctx.shadowOffsetY = 1;
+              roundedRect(ctx, x, y, CELL_SIZE, CELL_SIZE, 8);
+              ctx.fill();
+              ctx.restore();
+              continue;
+            }
+
+            let scale = 1;
+            let alpha = 1;
+
+            if (clearPhase && clearingRows.includes(row)) {
+              if (clearPhase === 1) {
+                scale = 1 - clearProgress * 0.8;
+                alpha = 1 - clearProgress * 0.5;
+              } else {
+                scale = 0.2;
+                alpha = 1 - clearProgress;
+              }
+            }
+
+            drawCell(x, y, cell.color, scale, alpha);
+          }
+        }
+
+        if (currentBlock && !clearPhase) {
+          const x = currentBlock.col * STEP + CELL_OFFSET;
+          drawCell(x, currentBlock.currentY, currentBlock.color, 1, 1);
+        }
+      }
+
+      function gameLoop(timestamp) {
+        if (!gameActive && !clearPhase) {
+          drawBoard();
+          animationFrameId = 0;
+          return;
+        }
+
+        if (!lastTimestamp) lastTimestamp = timestamp;
+        const delta = Math.min(timestamp - lastTimestamp, 50);
+        lastTimestamp = timestamp;
+
+        update(delta, timestamp);
+        drawBoard();
+
+        animationFrameId = requestAnimationFrame(gameLoop);
+      }
+
+      function startLoop() {
+        if (animationFrameId) cancelAnimationFrame(animationFrameId);
+        lastTimestamp = 0;
+        animationFrameId = requestAnimationFrame(gameLoop);
+      }
+
+      function resetGame() {
+        board = Array(TOTAL_CELLS).fill(null);
+        score = 0;
+        currentBlock = null;
+        clearingRows = [];
+        clearPhase = 0;
+        clearProgress = 0;
+        gameActive = true;
+
+        updateScore();
+        gameOverPanel.classList.remove("visible");
+        spawnBlock(performance.now());
+        drawBoard();
+        startLoop();
+      }
+
+      resetButton.addEventListener("click", resetGame);
+
+      // Verhindert iOS-Kontextmenü und versehentliches Scrollen auf dem Spielfeld.
+      canvas.addEventListener("contextmenu", event => event.preventDefault());
+      canvas.addEventListener("touchstart", event => event.preventDefault(), {
+        passive: false
+      });
+
+      // Nach Rückkehr aus dem App-Wechsel keine künstlich große Zeitdifferenz verwenden.
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) {
+          lastTimestamp = 0;
+          if (gameActive && !animationFrameId) startLoop();
+        }
+      });
+
+      resetGame();
+    })();
+  </script>
+</body>
+</html>
